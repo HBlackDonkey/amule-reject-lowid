@@ -2,6 +2,8 @@
 
 🇬🇧 [English version](README.md)
 
+> **Patch non officiel, sans lien avec le projet aMule.**
+
 Petit patch pour aMule qui permet de **refuser les demandes d'upload venant de clients en LowID**.
 Les amis (liste d'amis aMule) sont toujours exemptés.
 

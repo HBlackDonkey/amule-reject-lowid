@@ -2,6 +2,8 @@
 
 🇫🇷 [Version française](README.fr.md)
 
+> **Unofficial patch, not affiliated with the aMule project.**
+
 A small patch for aMule that lets you **refuse upload requests coming from LowID clients**.
 Friends (your aMule friends list) are always exempt.
 
