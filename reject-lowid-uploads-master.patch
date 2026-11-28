@@ -1,0 +1,71 @@
+diff --git a/src/Preferences.cpp b/src/Preferences.cpp
+index 52270734e..c6cf5c2e2 100644
+--- a/src/Preferences.cpp
++++ b/src/Preferences.cpp
+@@ -193,6 +193,7 @@ bool CPreferences::s_showVersionOnTitle;
+ uint8_t CPreferences::s_showRatesOnTitle;
+ wxString CPreferences::s_VideoPlayer;
+ bool CPreferences::s_msgonlyfriends;
++bool CPreferences::s_RejectLowIDUploads;
+ bool CPreferences::s_msgsecure;
+ uint8 CPreferences::s_filterlevel;
+ uint8 CPreferences::s_iFileBufferSize;
+@@ -1188,6 +1189,9 @@ void CPreferences::BuildItemList(const wxString &appdir)
+ 
+ 	/** Misc */
+ 	NewCfgItem(IDC_QUEUESIZE, (MkCfg_Int("/eMule/QueueSizePref", s_iQueueSize, 50)));
++	// No dialog control wired for this one -- toggle it directly in amule.conf
++	// ([eMule] RejectLowIDUploads=1). Not exposed via EC. Off by default.
++	s_MiscList.push_back(new Cfg_Bool("/eMule/RejectLowIDUploads", s_RejectLowIDUploads, false));
+ 
+ 	/** Debugging */
+ 	NewCfgItem(ID_VERBOSEDEBUG, (new Cfg_Bool("/eMule/VerboseDebug", s_bVerbose, false)));
+diff --git a/src/Preferences.h b/src/Preferences.h
+index 23ee8abd6..0b8fd751f 100644
+--- a/src/Preferences.h
++++ b/src/Preferences.h
+@@ -753,6 +753,13 @@ public:
+ 	static void SetMsgOnlySecure(bool val) { s_msgsecure = val; }
+ 	static bool IsFilterByKeywords() { return s_FilterSomeMessages; }
+ 	static void SetFilterByKeywords(bool val) { s_FilterSomeMessages = val; }
++
++	// Upload queue: reject upload requests from LowID clients (id < 16,777,216).
++	// Friends are always exempt. Off by default -- this cuts off a large slice
++	// of the eD2k network (LowID is often due to CGNAT/ISP restrictions the
++	// requester has no control over, not an indicator of leeching behaviour).
++	static bool RejectLowIDUploads() { return s_RejectLowIDUploads; }
++	static void SetRejectLowIDUploads(bool val) { s_RejectLowIDUploads = val; }
+ 	static const wxString &GetMessageFilterString() { return s_MessageFilterString; }
+ 	static void SetMessageFilterString(const wxString &val) { s_MessageFilterString = val; }
+ 	static bool IsMessageFiltered(const wxString &message);
+@@ -1168,6 +1175,7 @@ protected:
+ 	static wxString s_VideoPlayer;
+ 
+ 	static bool s_msgonlyfriends;
++	static bool s_RejectLowIDUploads;
+ 	static bool s_msgsecure;
+ 
+ 	static uint8 s_iFileBufferSize;
+diff --git a/src/UploadQueue.cpp b/src/UploadQueue.cpp
+index c2d7daf9c..79adc4443 100644
+--- a/src/UploadQueue.cpp
++++ b/src/UploadQueue.cpp
+@@ -661,6 +661,18 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
+ 		return;
+ 	}
+ 
++	// Optional policy: refuse to queue upload requests from LowID clients
++	// (id < 16,777,216 -- their client TCP port isn't reachable, usually
++	// CGNAT/ISP-side, not something they control). Friends are always
++	// exempt. Off by default; see thePrefs::RejectLowIDUploads().
++	if (thePrefs::RejectLowIDUploads() && client->HasLowID() && !client->IsFriend()) {
++		AddDebugLogLineC(logLocalClient,
++			CFormat("Rejected upload request from %s: LowID client, "
++				"RejectLowIDUploads is enabled") %
++				client->GetFullIP());
++		return;
++	}
++
+ 	if (client->IsUploadCallbackExpected(::GetTickCount64())) {
+ 		// This arrival answers our callback; it is not a new peer request.
+ 		client->ClearUploadCallbackInFlight();
